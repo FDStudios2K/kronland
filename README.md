@@ -4,7 +4,9 @@ Browser-Kartenspiel für zwei, allein gegen den Computer oder zu zweit. Stand: 2
 
 ## Spielen
 
-Auf GitHub „Code“ und dann „Download ZIP“ wählen, entpacken und `index.html` im Browser öffnen. Der Ordner `bilder/` muss daneben liegen.
+Im Browser: https://fdstudios2k.github.io/kronland/
+
+Ohne Internet: Auf GitHub „Code“ und dann „Download ZIP“ wählen, entpacken und `index.html` im Browser öffnen. Der Ordner `bilder/` muss daneben liegen.
 
 Nur im Claude-Konto gehen „Zwei Geräte“ und Änderungen in der Werkstatt.
 
