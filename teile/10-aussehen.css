@@ -1,0 +1,10 @@
+<style>
+header.top{position:sticky;top:0;z-index:60;display:flex;align-items:center;gap:12px;padding:10px 18px;background:linear-gradient(#1c120a,#2a1c12);border-bottom:2px solid #6b4a24;box-shadow:0 3px 10px rgba(0,0,0,.5)}
+header.top h1{margin:0;font-size:26px;letter-spacing:1px;color:var(--parch)}
+header.top h1 span{color:var(--gold2)}
+header.top .sub{font-family:Cinzel,serif;color:#c9b48a;font-size:13px}
+header.top .sp{flex:1}
+main{display:grid;grid-template-columns:minmax(0,1fr) 330px;gap:14px;padding:14px;max-width:1700px;margin:0 auto}
+main#game{padding-top:calc(var(--rim) + 12px)}
+main[hidden]{display:none}
+

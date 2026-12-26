@@ -1,0 +1,42 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<script>
+/* iPad/iPhone: Klasse „touch“ schaltet die Fingerbedienung ein. Am PC (auch mit Touchbildschirm) bleibt alles wie bisher. */
+if ((navigator.maxTouchPoints > 1 && /iPad|iPhone|Macintosh/.test(navigator.userAgent)) || (window.matchMedia && matchMedia('(hover:none) and (pointer:coarse)').matches)) document.documentElement.classList.add('touch');
+</script>
+<title>Original - Kronland - Das Duell der Fürsten</title>
+<meta name="claude:search" content="Ein mittelalterliches Karten- und Würfelspiel für zwei: Jeder baut ein Fürstentum aus Landschaften, Siedlungen, Städten, Rittern und Handelsflotten, würfelt Ertrag und Ereignisse und kämpft um Ritterbanner und Handelsmacht. Zu zweit an einem Gerät, auf zwei Geräten oder gegen den Computer, mit 3D-Würfeln und Kartenstapeln auf einem Holztisch. Aufbaustrategie im Stil klassischer Duell-Kartenspiele.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;800&family=Alegreya+Sans:wght@400;500;700;800&display=swap" rel="stylesheet">
+<style>
+:root{--wood:#2a1c12;--parch:#f4e8cc;--ink:#2a2018;--muted:#6e5c45;--gold:#d4a72c;--gold2:#f0c64a;
+  --p0:#a3262a;--p1:#27508f;--cw:100px;--ch:80px;--rw:135px;--bw:135px;--rh:108px;--mh:108px}
+*{box-sizing:border-box;min-width:0}
+html{background:var(--wood)}
+body{margin:0;color:var(--parch);font:15px/1.4 "Alegreya Sans",system-ui,sans-serif;min-height:100vh;overflow-x:clip;
+  /* Bild beginnt unter der Kopfleiste (--hdr), damit die obere Goldlinie sichtbar ist; sie endet bei 3 % der Bildhöhe (--rim) */
+  --rim:calc((100vh - var(--hdr,60px))*.03);background:var(--boardbg) 0 var(--hdr,60px)/100% calc(100% - var(--hdr,60px)) no-repeat fixed,#24170d}
+h1,h2,h3,.title{font-family:Cinzel,serif}
+button{font:inherit;font-weight:700;cursor:pointer;border-radius:9px;padding:7px 12px;border:1px solid #8a6a3c;color:#2a1c10;
+  background:linear-gradient(#f3e3bd,#d9c08b);box-shadow:0 2px 0 #7a5a30,0 3px 8px rgba(0,0,0,.35);min-height:38px}
+button:hover:not(:disabled){filter:brightness(1.06)}
+button:active:not(:disabled){transform:translateY(1px);box-shadow:0 1px 0 #7a5a30}
+button:disabled{opacity:.45;cursor:not-allowed}
+button.primary{background:linear-gradient(#f6d36a,#d29f22);border-color:#8f6a12}
+button.on{outline:3px solid var(--gold2);outline-offset:1px}
+button:focus-visible{outline:3px solid #fff}
+
+/* Liquid Glass: Fürstentümer + Auslage */
+
+.tableau>.midstrip{padding:12px 0}
+.area,.piles{background:linear-gradient(135deg,rgba(255,255,255,.07),rgba(255,255,255,.015) 45%,rgba(255,255,255,.04))!important;-webkit-backdrop-filter:blur(4px) saturate(140%);backdrop-filter:blur(4px) saturate(140%);border:1px solid rgba(255,255,255,.28)!important;border-radius:22px!important;box-shadow:inset 0 1px 0 rgba(255,255,255,.45),inset 0 -1px 0 rgba(255,255,255,.08),inset 0 0 30px rgba(255,255,255,.06),0 10px 30px rgba(0,0,0,.35)!important;position:relative}
+.area::before,.piles::before{content:"";position:absolute;inset:0;border-radius:inherit;pointer-events:none;background:radial-gradient(120% 60% at 20% 0%,rgba(255,255,255,.08),transparent 55%),radial-gradient(80% 50% at 100% 100%,rgba(255,255,255,.03),transparent 60%);z-index:0}
+.area>*,.piles>*{position:relative;z-index:1}
+.area.me{border-color:color-mix(in srgb,var(--pc) 45%,rgba(255,255,255,.3))!important}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>

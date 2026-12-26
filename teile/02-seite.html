@@ -1,0 +1,31 @@
+<div id="app">
+ <header class="top"><h1>Kron<span>land</span></h1><span class="sub">Das Duell der Fürsten</span><div class="sp"></div>
+   <button data-a="undo" id="btnUndo" title="Letzten Spielzug rückgängig machen (Strg+Z)" disabled><svg class="inl"><use href="#i-m-undo"/></svg> Zurück</button><button data-a="redo" id="btnRedo" title="Rückgängig gemachten Zug wiederholen (Strg+Y)" disabled>Vor <svg class="inl flip"><use href="#i-m-undo"/></svg></button><button data-a="chat" id="btnChat" hidden><svg class="inl"><use href="#i-scroll"/></svg> Chat <b id="chatn" hidden></b></button><div class="setdd" id="menudd"><button data-a="mainMenu" id="btnMenu" aria-haspopup="true"><svg class="inl"><use href="#i-m-menu"/></svg> Menü <span class="caret">▾</span></button><div class="setmenu mainmenu" id="mainMenu" hidden><button data-a="newGame" id="btnNew"><svg class="inl"><use href="#i-m-home"/></svg> Titelbildschirm</button><button data-a="saves" id="btnSaves"><svg class="inl"><use href="#i-m-save"/></svg> Spielstände</button><button data-a="lobby" id="btnLobby"><svg class="inl"><use href="#i-flag"/></svg> Lobby</button><button data-a="openRules" id="btnRules"><svg class="inl"><use href="#i-m-rules"/></svg> Regeln</button><button data-a="cards" id="btnCards"><svg class="inl"><use href="#i-m-hammer"/></svg> Werkstatt</button></div></div><div class="setdd" id="setdd"><button data-a="setMenu" id="btnSet" aria-haspopup="true"><svg class="inl"><use href="#i-m-gear"/></svg></button><div class="setmenu" id="setMenu" hidden></div></div></header>
+ <script>new ResizeObserver(([e]) => document.documentElement.style.setProperty('--hdr', e.target.offsetHeight + 'px')).observe(document.querySelector('header.top'));</script>
+ <div id="setup"></div>
+ <main id="game" hidden>
+  <section class="tableau">
+   <div id="oppArea" class="area opp"></div>
+   <div class="midstrip">
+    <div class="tray" aria-label="Würfel">
+     <div class="dicewrap"><div class="scene"><div class="cube" id="cubeP"></div></div><div class="dlab" id="dlabP">Ertrag</div></div>
+     <div class="dicewrap"><div class="scene"><div class="cube" id="cubeE"></div></div><div class="dlab" id="dlabE">Ereignis</div></div>
+     <div id="diceInfo" class="diceinfo"></div>
+    </div>
+    <div id="piles" class="piles"></div>
+   </div>
+   <div id="meArea" class="area me"></div>
+   <div id="handArea" class="handarea"></div>
+  </section>
+  <aside id="side"></aside>
+ </main>
+</div>
+<div id="overlay"></div>
+<div id="toast"></div>
+<div id="chat" hidden></div><button id="chatpop" type="button" hidden></button>
+<div id="termtip"></div>
+<div id="cardzoom" aria-hidden="true"></div>
+<div id="sbpick" hidden></div>
+<div id="workshop" hidden></div>
+<div id="tour" hidden></div>
+
