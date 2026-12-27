@@ -20,7 +20,7 @@ async function lernClean() { // Merker sichern, dann die vergessenen Partien aus
 }
 async function lernConnect() { // gleicher Lernstand auf allen Geräten des Besitzers; ohne Datenbank bleibt er in diesem Browser
   try {
-    if (typeof KSEITE !== 'undefined') return; // auf der Kopie zum Teilen lernt jeder nur für sich im eigenen Browser
+    const u = await netCap('user'); if (u && !(await u.isOwner())) return; // Gäste lernen nur für sich im eigenen Browser
     lernDb = window.claude && window.claude.use ? await window.claude.use('db') : null; if (!lernDb) return;
     const snap = await lernDb.collection(LERN_COL).limit(1000).get(), have = new Set(), list = [];
     const w = await lernDb.doc(LERN_WEG).get(), dw = (w.exists && w.data()) || { t: 0 }; lernDrop(dw);

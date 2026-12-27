@@ -2,12 +2,13 @@
 // Das Gerät des Besitzers ist Spielleiter: Nur es schreibt den Stand in die Datenbank (partie/aktuell). Der Gegner darf dort
 // nur lesen (Freigabe „Kann ansehen“). Er schickt seine Züge als Anwesenheit (room) an den Spielleiter, der sie mit act() prüft und
 // ausführt. Der Gegner rechnet seinen Zug sofort selbst mit und übernimmt danach immer den Stand des Spielleiters.
-const NET_DOC = 'partie/aktuell';
+const netDoc = id => NET.db.doc('partie/' + id), netEntry = id => NET.db.doc('lobby/' + id);
+const netIdOk = id => typeof id === 'string' && /^[a-z0-9]{6,24}$/.test(id);
 const netLs = (k, v) => { try { if (v === undefined) return localStorage.getItem(k); localStorage.setItem(k, v); } catch (e) {} return null; };
 const netRid = () => Math.random().toString(36).slice(2, 10) + Math.random().toString(36).slice(2, 6);
 Object.assign(NET, {
   state: 'aus', owner: null, page: netRid(), token: netLs('kronland-geraet') || netRid(),
-  d: null, db: null, room: null, roomDead: false, peers: [], peersAt: 0,
+  d: null, list: [], can: false, me: null, entry: '', db: null, room: null, roomDead: false, peers: [], peersAt: 0,
   role: null, id: null, guest: null, rev: 0, saved: Infinity, ack: 0, seq: 0, q: [], body: null, flying: false, errs: 0, said: '', seenAt: 0,
 });
 netLs('kronland-geraet', NET.token);
@@ -20,7 +21,8 @@ const NET_MSG = () => ({
 const netCap = async n => { try { return window.claude && window.claude.use ? await window.claude.use(n) : null; } catch (e) { return null; } };
 async function netOwner() { // wer schaut zu? Nur der Besitzer sieht die Kartenwerkstatt und kann Partien eröffnen
   const u = await netCap('user'); try { NET.owner = u ? !!(await u.isOwner()) : null; } catch (e) { NET.owner = null; }
-  if (NET.owner === false) { $('btnCards').hidden = true; if (WS.open) wsClose(); netConnect(); }
+  try { NET.can = u ? !!(await u.canEdit()) : false; NET.me = u ? await u.id() : null; } catch (e) {}
+  if (NET.owner === false) { $('btnCards').hidden = true; if (WS.open) wsClose(); if (ui.setup) ui.newMode = 'net'; netConnect(); }
   if (ui.setup) netRender();
 }
 async function netConnect() {
@@ -34,21 +36,36 @@ async function netConnect() {
   });
   NET.db = await netCap('db'); if (!NET.db) { NET.state = 'fehlt'; netRender(); return; }
   setTimeout(() => { if (NET.state === 'laden') { NET.state = 'stockt'; netRender(); } }, 10000);
-  NET.db.doc(NET_DOC).onSnapshot(netTake, () => { NET.state = 'fehlt'; netRender(); });
+  NET.db.collection('lobby').onSnapshot(netTakeList, () => { NET.state = 'fehlt'; netRender(); });
   setInterval(netTick, 1000);
   document.addEventListener('visibilitychange', () => { if (!document.hidden) { netPull(); netTick(); } }); // iPad kommt aus dem Hintergrund zurück
 }
-function netTake(snap) {
-  if (snap.metadata.fromCache) return;
-  const d = snap.exists ? snap.data() : null;
-  if (d && NET.d && d.id === NET.d.id && d.rev < NET.d.rev) return; // verspätete ältere Antwort
-  NET.d = d; NET.state = 'bereit';
-  if (NET.auto) { const r = NET.auto; NET.auto = null; if (d && d.status === 'laeuft') { if (r === 'h') { netHostEnter(); return; } if (d.guest === NET.token) netJoin(); } }
-  if (NET.owner === false && ui.setup && d && d.status !== 'fertig' && NET.offered !== d.id) { NET.offered = d.id; ui.newMode = 'net'; } // eingeladener Gegner: die Partie gleich anbieten
+// Lobby-Einträge kommen auch von anderen Bearbeitern: nur geprüfte Felder übernehmen
+function netTakeList(q) {
+  if (q.metadata && q.metadata.fromCache) return;
+  const str = v => typeof v === 'string' ? v.slice(0, 80) : null;
+  NET.list = q.docs.map(x => { const v = x.data() || {}; return { id: x.id, status: v.status, names: [0, 1].map(i => netName((v.names || [])[i], i ? '' : tl('Spieler', 'Player'))), sets: Math.min(9, Math.max(0, +v.sets || 0)), winVP: +v.winVP || 0, fair: v.fair === true, turn: +v.turn || 0, at: +v.at || 0, hp: str(v.hp), ht: str(v.ht), hu: str(v.hu), guest: str(v.guest), gu: str(v.gu) }; })
+    .filter(d => netIdOk(d.id) && ['offen', 'laeuft', 'fertig'].includes(d.status)).sort((a, b) => b.at - a.at).slice(0, 50);
+  NET.state = 'bereit';
+  if (NET.auto) { const a = NET.auto; NET.auto = null; const d = NET.list.find(x => x.id === a.id); if (d && d.status === 'laeuft') { if (a.role === 'h') { netHostEnter(d.id); return; } if (a.role === 'g') { netJoin(d.id); return; } } }
   netTick(); if (ui.setup) netRender();
 }
+function netTake(snap) { // Stand der eigenen Partie
+  if (!NET.role || snap.metadata.fromCache) return;
+  const d = snap.exists ? snap.data() : null;
+  if (d && d.id !== NET.id || d && NET.d && d.rev < NET.d.rev) return; // verspätete ältere Antwort
+  NET.d = d; netTick(); if (ui.setup) netRender();
+}
+function netWatch() { const id = NET.id; if (NET.unwatch) NET.unwatch(); NET.unwatch = netDoc(id).onSnapshot(s => { if (NET.id === id) netTake(s); }, () => {}); }
+async function netLoad(id) { if (!netIdOk(id)) return null; try { const s = await netDoc(id).get(); const d = s.exists ? s.data() : null; return d && d.id === id ? d : null; } catch (e) { return null; } }
+// Welche Plätze gehören mir? Erst nach Gerät, sonst nach Konto (anderes Gerät desselben Kontos)
+function netSeats(d) {
+  if (d.ht === NET.token) return ['h']; if (d.guest && d.guest === NET.token) return ['g'];
+  return [NET.me && d.hu === NET.me && NET.can ? 'h' : '', NET.me && d.guest && d.gu === NET.me ? 'g' : ''].filter(Boolean);
+}
+const netDrop = async id => { await netEntry(id).delete(); await netDoc(id).delete(); };
 let netPullAt = 0;
-function netPull() { if (!NET.db || Date.now() - netPullAt < 1200) return; netPullAt = Date.now(); NET.db.doc(NET_DOC).get().then(netTake, () => {}); }
+function netPull() { if (!NET.db || !NET.role || Date.now() - netPullAt < 1200) return; netPullAt = Date.now(); const id = NET.id; netDoc(id).get().then(s => { if (NET.id === id) netTake(s); }, () => {}); }
 const netSays = f => NET.peers.filter(p => !p.sameTab && p.presence && p.presence.kl && typeof p.presence.kl === 'object').map(p => p.presence.kl).filter(f);
 const netHostHere = d => !!d && netSays(k => k.r === 'h' && k.p === d.hp).length > 0;
 const netGuestHere = (id, t) => netSays(k => k.r === 'g' && k.g === id && k.t === t).length > 0;
@@ -56,24 +73,27 @@ const netGuestHere = (id, t) => netSays(k => k.r === 'g' && k.g === id && k.t ==
 function netSay() {
   if (!NET.room) return;
   if (NET.role && !netOther() && Date.now() - (NET.beatAt || 0) > 3000) { NET.beatAt = Date.now(); NET.beat = (NET.beat || 0) + 1; }
-  chatFor(); const kl = NET.role === 'h' ? { r: 'h', g: NET.id, p: NET.page, v: NET.saved === Infinity ? 0 : NET.saved, b: NET.beat || 0, ...chatSay() } : NET.role === 'g' ? { r: 'g', g: NET.id, t: NET.token, n: NET.name, q: NET.q.slice(0, 12), b: NET.beat || 0, ...chatSay() } : null;
-  const s = JSON.stringify(kl); if (s === NET.said) return; NET.said = s;
+  chatFor(); const kl = NET.role === 'h' ? { r: 'h', g: NET.id, p: NET.page, v: NET.saved === Infinity ? 0 : NET.saved, b: NET.beat || 0, ...chatSay() } : NET.role === 'g' ? { r: 'g', g: NET.id, t: NET.token, u: NET.me, n: NET.name, q: NET.q.slice(0, 12), b: NET.beat || 0, ...chatSay() } : null;
+  let sub = false; if (NET.sub && kl) try { sub = NET.sub.peers().some(p => !p.sameTab && p.presence && p.presence.kl && p.presence.kl.g === NET.id && p.presence.kl.r !== kl.r); } catch (e) {}
+  const s = JSON.stringify([kl, sub]); if (s === NET.said) return; NET.said = s;
   if (NET.sub) NET.sub.presence({ kl }).catch(() => { NET.said = ''; });
-  NET.room.presence({ kl }).then(() => { NET.sayErr = ''; }, e => { NET.said = ''; NET.sayErr = String(e && e.code || e).slice(0, 40); });
+  NET.room.presence({ kl: sub ? { r: kl.r, g: kl.g, p: kl.p, t: kl.t } : kl }).then(() => { NET.sayErr = ''; }, e => { NET.said = ''; NET.sayErr = String(e && e.code || e).slice(0, 40); });
 }
 // ---------- Spielleiter ----------
 const netName = (v, alt) => String(v || '').replace(/[<>&"'`]/g, '').trim().slice(0, 20) || alt;
 function netPush() { // nach jeder Änderung: ganzer Stand, immer nur ein Schreibvorgang zugleich
   if (NET.role !== 'h') return;
   const run = isNet() && !ui.setup;
-  NET.body = { id: NET.id, status: !run ? 'offen' : S.winner !== null ? 'fertig' : 'laeuft', names: NET.names, sets: NET.sets, winVP: NET.winVP, fair: !!NET.fair, hp: NET.page, ht: NET.token, guest: NET.guest, ack: NET.ack, zu: hist.length, rev: ++NET.rev, turn: run ? S.turn : 0, at: NET.at, j: run ? JSON.stringify(S) : '' };
+  NET.body = { id: NET.id, status: !run ? 'offen' : S.winner !== null ? 'fertig' : 'laeuft', names: NET.names, sets: NET.sets, winVP: NET.winVP, fair: !!NET.fair, hp: NET.page, ht: NET.token, hu: NET.me, guest: NET.guest, gu: NET.gu || null, ack: NET.ack, zu: hist.length, rev: ++NET.rev, turn: run ? S.turn : 0, at: NET.at, j: run ? JSON.stringify(S) : '' };
   netFlush();
 }
 async function netFlush() {
   if (NET.flying) return; NET.flying = true;
   while (NET.body) {
     const b = NET.body; NET.body = null;
-    try { await NET.db.doc(NET_DOC).set(b); NET.errs = 0; if (NET.role === 'h' && NET.id === b.id) { NET.saved = b.rev; netSay(); } }
+    try { await netDoc(b.id).set(b); NET.errs = 0;
+      const m = { ...b, sets: b.sets.length }; delete m.j; delete m.ack; delete m.zu; delete m.rev; const e = JSON.stringify(m); if (e !== NET.entry && NET.role === 'h' && NET.id === b.id) { await netEntry(b.id).set(m); NET.entry = e; }
+       if (NET.role === 'h' && NET.id === b.id) { NET.saved = b.rev; netSay(); } }
     catch (e) {
       if (NET.drop) { NET.body = null; break; } console.warn('Kronland, Partie speichern', e); NET.errs++; if (!NET.body) NET.body = b; netChip();
       if (e && ['invalid_argument', 'not_granted', 'quota_exceeded'].includes(e.code) && NET.errs > 3) { NET.body = null; guardBox(tl('Die Partie auf zwei Geräten lässt sich gerade nicht speichern. Lade die Seite neu und versuche es noch einmal.', 'The two-device game cannot be saved right now. Reload the page and try again.')); break; }
@@ -84,18 +104,18 @@ async function netFlush() {
 }
 const netIdle = async () => { while (NET.flying) await sleep(50); };
 async function netOpen() { // neue Partie eröffnen und auf den Gegner warten
-  netLeave(); await netIdle();
-  const rev = (NET.d && +NET.d.rev || 0) + 1;
-  Object.assign(NET, { role: 'h', had: false, at: Date.now(), seat: 0, id: netRid(), guest: null, ack: 0, rev, saved: Infinity, names: [netName(($('n0') || {}).value || (ui.names || {}).netn0, tl('Spieler', 'Player')), ''], sets: [...ui.sets], fair: !!SET.fair, winVP: ui.winVP });
-  netPush(); netSay(); netTick(); netRender();
+  netLeave(); await netIdle(); const rev = 1;
+  for (const d of NET.list) if (d.ht === NET.token && d.status !== 'laeuft') netDrop(d.id).catch(() => {}); // eigene alte Einträge aufräumen
+  Object.assign(NET, { role: 'h', had: false, at: Date.now(), seat: 0, id: netRid(), d: null, entry: '', guest: null, gu: null, ack: 0, rev, saved: Infinity, names: [netName(($('n0') || {}).value || (ui.names || {}).netn0, tl('Spieler', 'Player')), ''], sets: [...ui.sets], fair: !!SET.fair, winVP: ui.winVP });
+  netWatch(); netPush(); netSay(); netTick(); netRender();
 }
-async function netHostEnter() { // Spielleiter kehrt zurück (Neuladen, anderes Gerät)
+async function netHostEnter(id) { // Spielleiter kehrt zurück (Neuladen, anderes Gerät)
   netLeave(); await netIdle();
-  let d; try { const s = await NET.db.doc(NET_DOC).get(); d = s.exists ? s.data() : null; } catch (e) {}
+  const d = await netLoad(id);
   if (!d || d.status !== 'laeuft' && d.status !== 'offen') { toast(tl('Die Partie konnte nicht geladen werden.', 'The game could not be loaded.')); return; }
-  Object.assign(NET, { role: 'h', had: false, at: +d.at || Date.now(), seat: 0, id: d.id, guest: d.guest, ack: d.ack, rev: d.rev, saved: Infinity, names: [...d.names], sets: [...d.sets], fair: d.fair === true, winVP: d.winVP });
+  Object.assign(NET, { role: 'h', had: false, at: +d.at || Date.now(), seat: 0, id: d.id, d, entry: '', guest: d.guest, gu: d.gu || null, ack: d.ack, rev: d.rev, saved: Infinity, names: [...d.names], sets: [...d.sets], fair: d.fair === true, winVP: d.winVP });
   if (d.status === 'laeuft') { S = JSON.parse(d.j); netEnter(); }
-  netPush(); netSay(); netTick(); netRender();
+  netWatch(); netPush(); netSay(); netTick(); netRender();
 }
 function netEnter() {
   hist.length = 0; future.length = 0;
@@ -125,10 +145,10 @@ function netHostTick() {
   const here = netSays(k => k.r === 'g' && k.g === NET.id && typeof k.t === 'string' && Array.isArray(k.q));
   if (!run) { // wartet auf den Gegner
     const k = here[0]; if (!k) return;
-    NET.guest = k.t.slice(0, 40); NET.ack = 0; NET.names[1] = netName(k.n, tl('Spieler', 'Player')); if (NET.names[1] === NET.names[0]) NET.names[1] += ' 2';
+    NET.guest = k.t.slice(0, 40); NET.gu = typeof k.u === 'string' ? k.u.slice(0, 80) : null; NET.ack = 0; NET.names[1] = netName(k.n, tl('Spieler', 'Player')); if (NET.names[1] === NET.names[0]) NET.names[1] += ' 2';
     beginGame([...NET.names], 'net', NET.sets, NET.winVP, NET.fair); return;
   }
-  if (S.winner === null && !here.some(k => k.t === NET.guest) && here[0]) { NET.guest = here[0].t.slice(0, 40); NET.ack = 0; netPush(); return; } // Gegner spielt an einem anderen Gerät weiter
+  if (S.winner === null && !here.some(k => k.t === NET.guest) && here[0] && (!NET.gu || here[0].u === NET.gu)) { NET.guest = here[0].t.slice(0, 40); NET.ack = 0; netPush(); return; } // Gegner spielt an einem anderen Gerät weiter
   for (;;) {
     const m = here.filter(k => k.t === NET.guest).flatMap(k => k.q).find(x => x && x.n === NET.ack + 1);
     if (!m) return;
@@ -137,11 +157,11 @@ function netHostTick() {
   }
 }
 // ---------- Gegner ----------
-async function netJoin() {
-  netLeave(); await netIdle(); const d = NET.d; if (!d) return;
+async function netJoin(id) {
+  netLeave(); await netIdle(); const d = await netLoad(id); if (!d) { toast(tl('Diese Partie gibt es nicht mehr.', 'This game no longer exists.')); netRender(); return; }
   NET.name = netName(($('n0') || {}).value || (ui.names || {}).netn0, tl('Spieler', 'Player'));
-  Object.assign(NET, { role: 'g', seat: 1, id: d.id, rev: -1, seq: 0, q: [], saved: Infinity });
-  netSay(); netTick(); netRender();
+  Object.assign(NET, { role: 'g', seat: 1, id: d.id, d, rev: -1, seq: 0, q: [], saved: Infinity });
+  netWatch(); netSay(); netTick(); netRender();
 }
 function netSent(a) { if (NET.role !== 'g') return; NET.q.push({ n: ++NET.seq, a: JSON.parse(JSON.stringify(a)) }); netSay(); }
 const netCore = s => { const { log, ...r } = s; return JSON.stringify(r); };
@@ -150,7 +170,7 @@ function netGuestTick() {
   if (!d || d.id !== NET.id) { if (S && isNet() && !ui.setup && S.winner !== null) return; netKick(tl('Diese Partie wurde beendet.', 'This game has been closed.')); return; }
   if (d.status === 'offen') return;
   const inGame = isNet() && !ui.setup;
-  if (d.guest !== NET.token) { if (inGame) netKick(tl('Die Partie läuft jetzt an einem anderen Gerät weiter.', 'The game now continues on another device.')); return; }
+  if (d.guest !== NET.token) { if (inGame) netKick(tl('Die Partie läuft jetzt an einem anderen Gerät weiter.', 'The game now continues on another device.')); else if (d.gu && d.gu !== NET.me) netKick(tl('Dieser Partie ist schon jemand anderes beigetreten.', 'Someone else has already joined this game.')); return; }
   if (!inGame) { NET.seq = d.ack; NET.q = []; NET.rev = d.rev; S = JSON.parse(d.j); netSay(); netEnter(); return; }
   const host = netSays(k => k.r === 'h' && k.g === NET.id)[0]; if (host && host.v > d.rev) netPull(); // Stand ist schon weiter als hier angekommen
   if (NET.q.length && NET.q[0].n <= d.ack) { NET.q = NET.q.filter(x => x.n > d.ack); netSay(); }
@@ -198,12 +218,16 @@ function netLine() {
 }
 function netLook() { // nicht nur auf die Meldung des Raums verlassen, sondern jede Sekunde selbst nachsehen
   if (NET.room) { netPeers(); netSub(); chatTake(); netSay(); }
-  const lb = $('lobbylist'), le = $('lobbyEnd'); if (lb) { const h = netLobbyList(); if (lb.dataset.h !== h) { lb.dataset.h = h; lb.innerHTML = h; } if (le) le.disabled = !NET.d; }
+  const lb = $('lobbylist'), le = $('lobbyEnd'); if (lb) { const h = netLobbyList(); if (lb.dataset.h !== h) { lb.dataset.h = h; lb.innerHTML = h; } if (le) le.disabled = !NET.list.length; }
   const l = $('netline'); if (l) { const h = netLine(); if (l.innerHTML !== h) l.innerHTML = h; }
 }
 function netTick() { try { netLook(); if (NET.role === 'h') netHostTick(); else if (NET.role === 'g') netGuestTick(); } catch (err) { console.warn('Kronland, zwei Geräte', err); guardGlobal(err); } netChip(); }
-function netLeave() { if (!NET.role) return; NET.role = null; NET.q = []; netSay(); }
-function netKick(msg) { netLeave(); if (isNet() && !ui.setup) { ui.show && ui.show.end(); ui.setup = true; ui.ask = null; } render(); toast(msg, 6000); }
+function netLeave() {
+  if (!NET.role) return; const id = NET.id, over = NET.role === 'h' && isNet() && !ui.setup && S.winner !== null;
+  NET.role = null; NET.q = []; NET.d = null; if (NET.unwatch) { NET.unwatch(); NET.unwatch = null; } netSay();
+  if (over) setTimeout(() => netIdle().then(() => netDrop(id)).catch(() => {}), 1500); // fertige Partie aus der Lobby nehmen
+}
+function netKick(msg) { NET.body = null; netLeave(); if (isNet() && !ui.setup) { ui.show && ui.show.end(); ui.setup = true; ui.ask = null; } render(); toast(msg, 6000); }
 // Beim Gegner zählt, was der Spielleiter noch zurücknehmen kann (zu); nach dessen Neuladen ist das nichts mehr
 function netUndoLeft() { const d = NET.d; return NET.role !== 'g' || !d || d.zu === undefined ? 1 : NET.q.reduce((n, x) => x.n > d.ack ? n + (x.a.type === 'undo' ? -1 : 1) : n, d.zu); }
 function netUndoOk(seat) {

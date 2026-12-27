@@ -114,7 +114,7 @@ function wsNeighbour(step) {
 }
 function wsGalHTML(grp, key) {
   const g = wsHasGal(grp) ? wsGal(WS.draft) : [];
-  const pics = g.map((x, i) => { const on = x.id === WS.draft.image, n = x.own ? tl('Eigenes', 'Own') : (grp === 'backs' && backStyle(x.n)) || x.n || i + 1; return `<button class="wspic ${on ? 'on' : ''}" data-ws="useImg" data-id="${esc(x.id)}" aria-pressed="${on}" aria-label="${tl('Bild', 'Image')} ${esc(String(n))}" ${WS.db ? '' : 'disabled'}><img src="/_blob/${esc(x.id)}" alt=""><b>${esc(String(n))}</b>${on ? `<i>✓ ${tl('im Spiel', 'in the game')}</i>` : ''}</button>`; }).join('');
+  const pics = g.map((x, i) => { const on = x.id === WS.draft.image, n = x.own ? tl('Eigenes', 'Own') : (grp === 'backs' && backStyle(x.n)) || x.n || i + 1; return `<button class="wspic ${on ? 'on' : ''}" data-ws="useImg" data-id="${esc(x.id)}" aria-pressed="${on}" aria-label="${tl('Bild', 'Image')} ${esc(String(n))}" ${WS.db ? '' : 'disabled'}><img src="${esc(kBild(x.id))}" alt=""><b>${esc(String(n))}</b>${on ? `<i>✓ ${tl('im Spiel', 'in the game')}</i>` : ''}</button>`; }).join('');
   return `<div class="wsgal"><div class="wsgalhead"><button data-ws="step" data-i="-1">‹ ${grp === 'icons' ? tl('Voriges Icon', 'Previous icon') : tl('Vorige Karte', 'Previous card')}</button><h3>${esc(wsObj(grp, key).name)}${g.length > 1 ? `<small>${tl('Klicke oder tippe auf das Bild, das im Spiel erscheinen soll.', 'Click or tap the image that should appear in the game.')}</small>` : ''}</h3><button data-ws="step" data-i="1">${grp === 'icons' ? tl('Nächstes Icon', 'Next icon') : tl('Nächste Karte', 'Next card')} ›</button></div>${pics ? `<div class="wspics${grp === 'cards' ? '' : grp === 'backs' ? ' w23' : grp === 'icons' ? ' w11' : ' w54'}">${pics}</div>` : ''}${grp === 'backs' ? wsStylesHTML() : ''}</div>`;
 }
 // Kartenrücken: ein Stil für alle Stapel auf einmal
@@ -123,7 +123,7 @@ const wsStyleImg = (k, n) => { const x = (wsBackOf(k).gallery || []).find(y => !
 function wsStylesHTML() {
   const ks = Object.keys(BACKS), cur = k => (k === WS.key ? WS.draft.image : wsBackOf(k).image) || null;
   const btn = (n, name) => { const ids = ks.map(k => n ? wsStyleImg(k, n) : null); if (n && !ids.some(Boolean)) return ''; const on = ks.every((k, i) => cur(k) === ids[i]);
-    return `<button class="wsstyle ${on ? 'on' : ''}" data-ws="backStyle" data-n="${n}" aria-pressed="${on}" ${WS.db && WS.loaded ? '' : 'disabled'}><span>${ks.map((k, i) => ids[i] ? `<i style="background:url('/_blob/${esc(ids[i])}') center/100% 100%"></i>` : `<i class="wsdrawn ${BACKS[k].cls}" style="background:${{ '': '#6e221c', blue: '#25487a', green: '#355a2a', openst: '#5a2a6a' }[BACKS[k].cls]}"></i>`).join('')}</span>${name}</button>`; };
+    return `<button class="wsstyle ${on ? 'on' : ''}" data-ws="backStyle" data-n="${n}" aria-pressed="${on}" ${WS.db && WS.loaded ? '' : 'disabled'}><span>${ks.map((k, i) => ids[i] ? `<i style="background:url('${esc(kBild(ids[i]))}') center/100% 100%"></i>` : `<i class="wsdrawn ${BACKS[k].cls}" style="background:${{ '': '#6e221c', blue: '#25487a', green: '#355a2a', openst: '#5a2a6a' }[BACKS[k].cls]}"></i>`).join('')}</span>${name}</button>`; };
   return `<div class="wsstyles"><h4>${tl('Ein Stil für alle Stapel', 'One style for all stacks')}</h4><div>${Object.keys(BACK_STYLES).map(n => btn(+n, backStyle(n))).join('')}${btn(0, tl('Einfaches Muster', 'Plain pattern'))}</div></div>`;
 }
 async function wsSetStyle(n) {
@@ -150,7 +150,7 @@ function wsIconViews(key) {
   return `<div class="wsviews"><div>${view(tl('Echte Größe im Spiel', 'Actual size in the game'), `<div class="wsicons">${items.join('')}</div>`)}</div><div>${view(tl('Groß', 'Large'), `<div class="wsicbig">${i}</div>`)}</div></div>`;
 }
 function wsBackViews(key) {
-  const b = BACKS[key], id = WS.draft.image, css = id ? backCss('/_blob/' + id).replace(/"/g, "'") : '', ic = id || !b.icon ? '' : ico(b.icon, 'ico');
+  const b = BACKS[key], id = WS.draft.image, css = id ? backCss(kBild(id)).replace(/"/g, "'") : '', ic = id || !b.icon ? '' : ico(b.icon, 'ico');
   const thick = Array.from({ length: 6 }, (_, k) => `${k + 1}px ${k + 1}px 0 ${k % 2 ? '#c9a95a' : '#8a6a3c'}`).join(',');
   const view = (title, h) => `<section class="wsview"><h4>${title}</h4>${h}</section>`;
   const drawn = key === 'ereignis' && !id ? '<div class="wsback evback" style="position:relative;inset:auto;transform:none"></div>' : `<div class="wsback pstack ${b.cls}" style="${css || 'width:300px;height:450px'}">${ic}</div>`;
@@ -166,15 +166,21 @@ function wsPropHTML(grp, key) {
   const box = opts.map((p, i) => `<div class="wsopt"><div class="wsopthead"><b>${tl('Vorschlag', 'Suggestion')} ${i + 1}</b><button data-ws="useProp" data-i="${i}" ${WS.db ? '' : 'disabled'}>${tl('Übernehmen', 'Use')}</button></div><div class="wscols">${col('Deutsch', p[0], p[1], i > 0 && !reg)}${col('English', p[2], p[3], i > 0 && !reg)}</div></div>`).join('');
   return orig + `<div class="wsprop"><h4>${ico('i-scroll', 'inl')} ${tl('Vorschläge für eigene Namen', 'Suggestions for own names')}${reg ? '' : tl(' und Texte', ' and texts')}</h4>${box}<p class="hint">${tl('„Übernehmen“ trägt den Vorschlag in die Felder oben ein und speichert ihn. Du kannst danach alles frei ändern oder mit „Auf Standard zurücksetzen“ zum Original zurückkehren.', '“Use” fills the suggestion into the fields above and saves it. You can change everything afterwards or go back to the original with “Reset to default”.')}</p></div>`;
 }
+// Mitgelieferte Bilder und Texte (KDATEN); jeder Aufruf liefert frische Kopien
+function wsBasis() {
+  const f = { cards: {}, events: {}, faces: {}, regions: {}, pieces: {}, backs: {}, icons: {} };
+  for (const v of KDATEN.karten) if (f[v.grp]) f[v.grp][v.key] = JSON.parse(JSON.stringify(v));
+  return f;
+}
 async function wsConnect() {
   if (WS.ready) return;
-  WS.ready = true;
+  WS.ready = true; Object.assign(OV, wsBasis()); applyBacks(); applyIcons(); TERM_RES.de = TERM_RES.en = null; render();
   try { WS.db = window.claude && window.claude.use ? await window.claude.use('db') : null; } catch (e) { WS.db = null; }
   try { WS.assets = window.claude && window.claude.use ? await window.claude.use('assets') : null; } catch (e) { WS.assets = null; }
   if (!WS.db) { wsRender(); return; }
   try {
     WS.unsub = WS.db.collection(WS_COL).onSnapshot(snap => {
-      const fresh = { cards: {}, events: {}, faces: {}, regions: {}, pieces: {}, backs: {}, icons: {} };
+      const fresh = wsBasis();
       snap.docs.forEach(d => { const v = d.data(); if (v && fresh[v.grp] && v.key) fresh[v.grp][v.key] = v; });
       for (const g of Object.keys(fresh)) OV[g] = fresh[g];
       applyBacks(); applyIcons();
@@ -309,7 +315,7 @@ function wsRender(soft) {
     const ph = wsDefault(grp, key, lang, f);
     return `<label class="wsl">${label}${area ? `<textarea data-wsf="${lang}.${f}" rows="4" placeholder="${esc(ph)}" ${WS.db ? '' : 'disabled'}>${esc(dr[lang][f])}</textarea>` : `<input data-wsf="${lang}.${f}" placeholder="${esc(ph)}" value="${esc(dr[lang][f])}" ${WS.db ? '' : 'disabled'}>`}</label>`;
   };
-  const img = dr.image ? '/_blob/' + dr.image : null;
+  const img = dr.image ? kBild(dr.image) : null;
   const oldList = el.querySelector('.wslist'), listTop = oldList ? oldList.scrollTop : null, oldEdit = el.querySelector('.wsedit'), editTop = oldEdit ? oldEdit.scrollTop : 0;
   el.innerHTML = `${wsHeadHTML()}
   ${WS.db ? '' : `<div class="wsnote">${tl('Die Werkstatt speichert in der Datenbank dieses Artifacts und funktioniert nur, wenn das Spiel in claude.ai geöffnet ist.', 'The workshop saves to this artifact’s database and only works when the game is open in claude.ai.')}</div>`}
@@ -351,7 +357,7 @@ async function wsShrink(file) {
 }
 function wsPieceImgs() {
   const dr = WS.draft, road = WS.key === 'road', cls = road ? 'r' : 's';
-  const slot = (s, n) => { const id = dr[s], img = id ? '/_blob/' + id : null;
+  const slot = (s, n) => { const id = dr[s], img = id ? kBild(id) : null;
     return `<div class="wsvar"><b>${tl('Variante', 'Variant')} ${n}</b>${img ? `<img src="${img}" alt="" class="${cls}">` : `<div class="wsnoimg ${cls}">${tl('Noch kein Bild', 'No image yet')}</div>`}<div class="wsimgbtns">${WS.assets ? `<label class="btnlike">${tl('Hochladen …', 'Upload …')}<input type="file" accept="image/*" data-ws="upload" data-slot="${s}" hidden></label>` : ''}${img ? `<button data-ws="noimg" data-slot="${s}">${tl('Entfernen', 'Remove')}</button>` : ''}</div></div>`; };
   // gefüllte Plätze und ein freier, mindestens drei
   const full = IMG_SLOTS.filter(s => dr[s]).length, last = IMG_SLOTS.reduce((m, s, i) => dr[s] ? i + 1 : m, 0), shown = Math.min(IMG_SLOTS.length, Math.max(3, last + 1));
@@ -371,7 +377,7 @@ async function wsFlush() {
   const data = wsDocData(), id = wsDocId(data.grp, data.key);
   const empty = !IMG_SLOTS.some(s => data[s]) && !data.gallery && !data.de.name && !data.de.text && !data.de.res && !data.en.name && !data.en.text && !data.en.res;
   try {
-    if (empty) await WS.db.collection(WS_COL).doc(id).delete(); else await WS.db.collection(WS_COL).doc(id).set(data);
+    if (empty && !KDATEN.karten.some(v => v.grp === data.grp && v.key === data.key)) await WS.db.collection(WS_COL).doc(id).delete(); else await WS.db.collection(WS_COL).doc(id).set(data);
     WS.status = tl('Gespeichert ✓', 'Saved ✓');
   } catch (e) { WS.status = tl('Speichern fehlgeschlagen: ', 'Saving failed: ') + (e && e.message || e); }
   wsSoft();

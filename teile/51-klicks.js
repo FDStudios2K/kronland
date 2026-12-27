@@ -47,13 +47,14 @@ document.addEventListener('click', ev => {
     }
     case 'netOpen': netOpen(); return;
     case 'netNew': ui.ask = { title: tl('Neue Partie eröffnen?', 'Open a new game?'), text: tl('Die laufende Partie auf zwei Geräten wird damit beendet.', 'The running two-device game will be closed.'), yes: () => { render(); netOpen(); }, no: () => render() }; render(); return;
-    case 'netResume': netHostEnter(); return;
-    case 'netJoin': netJoin(); return;
+    case 'netResume': ui.lobby = false; netHostEnter(d.id); return;
+    case 'netJoin': ui.lobby = false; netJoin(d.id); return;
+    case 'lobbyDrop': { const id = d.id; ui.ask = { title: tl('Partie beenden?', 'Close this game?'), text: tl('Die Partie wird für beide gelöscht.', 'The game is deleted for both players.'), yes: () => netEndOne(id), no: () => render() }; render(); return; }
     case 'chat': chatOpen(!CHAT.open); return;
     case 'lobby': ui.lobby = true; ui.menuOpen = false; $('mainMenu').hidden = true; netConnect(); render(); return;
     case 'lobbyClose': ui.lobby = false; ui.ask = null; render(); return;
     case 'lobbyEnd': ui.ask = { title: tl('Alle Partien beenden?', 'Close all games?'), text: tl('Alle Partien auf zwei Geräten werden gelöscht, auch eine laufende. Deine Spielstände gegen den Computer bleiben.', 'All two-device games are deleted, including a running one. Your saves against the computer stay.'), yes: netEndAll, no: () => render() }; render(); return;
-    case 'netCancel': { const h = NET.role === 'h'; netLeave(); if (h) netIdle().then(() => NET.db.doc(NET_DOC).delete()).catch(() => {}); netRender(); return; }
+    case 'netCancel': { const h = NET.role === 'h'; const id = NET.id; if (h) NET.body = null; netLeave(); if (h) netIdle().then(() => netDrop(id)).catch(() => {}); netRender(); return; }
     case 'endOpen': ui.endOpen = true; render(); return;
     case 'endClose': ui.endOpen = false; render(); return;
     case 'resume': loadState(loadSaved()); return;

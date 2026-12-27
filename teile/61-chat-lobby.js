@@ -60,48 +60,56 @@ for (const t of ['focusin', 'focusout']) $('chat').addEventListener(t, () => set
 $('chatpop').addEventListener('click', () => chatOpen(true));
 // ---------- Lobby ----------
 function netLobbyList() {
-  const M = NET_MSG(), d = NET.d;
+  const M = NET_MSG();
   if (NET.state !== 'bereit') return `<p>${M[NET.state] || M.laden}</p>`;
-  if (!d) return `<p>${tl('Gerade ist keine Partie offen.', 'No game is open right now.')}</p>`;
-  const st = d.status === 'offen' ? tl('wartet auf Gegner', 'waiting for an opponent') : d.status === 'fertig' ? tl('zu Ende', 'finished') : `${tl('läuft, Zug', 'running, turn')} ${+d.turn || 1}`;
-  const me = NET.role && NET.id === d.id ? NET.role : '', dot = (on, n) => `<span class="${on ? 'neton' : 'netoff'}">${on ? '●' : '○'} ${esc(n)} ${on ? tl('ist da', 'is here') : tl('ist nicht da', 'is not here')}</span>`;
-  const act = ui.setup && !NET.role && d.status !== 'fertig' ? netSetup().main : [''];
-  return `<div class="slotrow"><div class="slotinfo"><b>${esc(d.names[0])}${d.names[1] ? ' ' + tl('gegen', 'vs') + ' ' + esc(d.names[1]) : ''}</b><small>${st} · ${+d.winVP} ${tl('Siegpunkte', 'victory points')} · ${d.sets.length ? d.sets.length === 1 ? tl('1 Erweiterung', '1 expansion') : `${d.sets.length} ${tl('Erweiterungen', 'expansions')}` : tl('Grundspiel', 'base game')}${d.fair === true ? ' · ' + tl('ausgeglichene Würfel', 'balanced dice') : ''}</small>${+d.at ? `<small>${tl('eröffnet', 'opened')} ${slotDate(+d.at)}</small>` : ''}<small>${dot(me === 'h' || netHostHere(d), d.names[0])}${d.names[1] ? ' ' + dot(me === 'g' || netGuestHere(d.id, d.guest), d.names[1]) : ''}</small></div><div class="slotbtns">${act[0] && act[0] !== 'netOpen' ? `<button class="primary" data-a="${act[0]}">${act[1]}</button>` : ''}</div></div>`;
+  if (!NET.list.length) return `<p>${tl('Gerade ist keine Partie offen.', 'No game is open right now.')}</p>`;
+  return NET.list.map(d => {
+    const me = NET.role && NET.id === d.id ? NET.role : '', seats = netSeats(d), free = ui.setup && !NET.role;
+    const st = d.status === 'offen' ? tl('wartet auf Gegner', 'waiting for an opponent') : d.status === 'fertig' ? tl('zu Ende', 'finished') : `${tl('läuft, Zug', 'running, turn')} ${d.turn || 1}`;
+    const dot = (on, n) => `<span class="${on ? 'neton' : 'netoff'}">${on ? '●' : '○'} ${esc(n)} ${on ? tl('ist da', 'is here') : tl('ist nicht da', 'is not here')}</span>`;
+    const b = (a, t, c) => `<button ${c ? 'class="primary"' : ''} data-a="${a}" data-id="${d.id}">${t}</button>`, o = [];
+    if (free && d.status === 'offen' && d.ht !== NET.token) o.push(b('netJoin', tl('Beitreten', 'Join'), 1));
+    if (free && d.status === 'laeuft') for (const s of seats) o.push(b(s === 'h' ? 'netResume' : 'netJoin', seats.length > 1 ? tl(`Weiter als ${esc(d.names[s === 'h' ? 0 : 1])}`, `Continue as ${esc(d.names[s === 'h' ? 0 : 1])}`) : tl('Weiterspielen', 'Continue'), 1));
+    if (NET.owner || seats.includes('h')) o.push(b('lobbyDrop', tl('Beenden', 'Close')));
+    return `<div class="slotrow"><div class="slotinfo"><b>${esc(d.names[0])}${d.names[1] ? ' ' + tl('gegen', 'vs') + ' ' + esc(d.names[1]) : ''}</b><small>${st} · ${d.winVP} ${tl('Siegpunkte', 'victory points')} · ${d.sets ? d.sets === 1 ? tl('1 Erweiterung', '1 expansion') : `${d.sets} ${tl('Erweiterungen', 'expansions')}` : tl('Grundspiel', 'base game')}${d.fair ? ' · ' + tl('ausgeglichene Würfel', 'balanced dice') : ''}</small>${d.at ? `<small>${tl('eröffnet', 'opened')} ${slotDate(d.at)}</small>` : ''}<small>${dot(me === 'h' || netHostHere(d), d.names[0])}${d.names[1] ? ' ' + dot(me === 'g' || netGuestHere(d.id, d.guest), d.names[1]) : ''}</small></div><div class="slotbtns">${o.join('')}</div></div>`;
+  }).join('');
 }
 function lobbyHTML() {
   return `<div class="ov savesov"><div class="modal" style="max-width:640px"><h2>${tl('Lobby', 'Lobby')}</h2>
-  <p class="hint">${tl('Hier siehst du die Partien auf zwei Geräten. Es gibt immer nur eine, eine neue ersetzt die alte.', 'Here you see the two-device games. There is only ever one, a new one replaces the old.')}</p>
+  <p class="hint">${tl('Hier siehst du alle Partien auf zwei Geräten. Mehrere können gleichzeitig laufen.', 'Here you see all two-device games. Several can run at the same time.')}</p>
   <div class="slotlist" id="lobbylist">${netLobbyList()}</div>
-  <div class="btnrow">${NET.owner !== false ? `<button data-a="lobbyEnd" id="lobbyEnd" ${NET.d ? '' : 'disabled'}>${tl('Alle Partien beenden', 'Close all games')}</button>` : ''}<button class="primary" data-a="lobbyClose">${tl('Schließen', 'Close')}</button></div></div></div>`;
+  <div class="btnrow">${NET.owner ? `<button data-a="lobbyEnd" id="lobbyEnd" ${NET.list.length ? '' : 'disabled'}>${tl('Alle Partien beenden', 'Close all games')}</button>` : ''}<button class="primary" data-a="lobbyClose">${tl('Schließen', 'Close')}</button></div></div></div>`;
+}
+async function netEndOne(id) {
+  const mine = NET.role && NET.id === id, inGame = mine && isNet() && !ui.setup; if (!netIdOk(id)) return;
+  if (mine) { NET.drop = true; NET.body = null; netLeave(); if (inGame) { if (ui.show) ui.show.end(); ui.setup = true; } } render();
+  try { await netIdle(); await netDrop(id); toast(tl('Die Partie ist beendet.', 'The game is closed.'), 4000); } catch (e) { toast(tl('Das Beenden hat nicht geklappt. Prüfe die Verbindung und versuche es noch einmal.', 'Closing did not work. Check the connection and try again.'), 6000); }
+  NET.drop = false; render();
 }
 async function netEndAll() {
   const inGame = isNet() && !ui.setup;
   NET.drop = true; NET.body = null; netLeave(); if (inGame) { if (ui.show) ui.show.end(); ui.setup = true; } render();
   try {
-    await netIdle(); const q = await NET.db.collection('partie').get();
-    for (const x of q.docs) await NET.db.doc('partie/' + x.id).delete();
-    NET.d = null; toast(tl('Alle Partien auf zwei Geräten sind beendet.', 'All two-device games are closed.'), 5000);
+    await netIdle(); for (const c of ['lobby', 'partie']) { const q = await NET.db.collection(c).get(); for (const x of q.docs) await NET.db.doc(c + '/' + x.id).delete(); }
+    toast(tl('Alle Partien auf zwei Geräten sind beendet.', 'All two-device games are closed.'), 5000);
   } catch (e) { toast(tl('Das Beenden hat nicht geklappt. Prüfe die Verbindung und versuche es noch einmal.', 'Closing did not work. Check the connection and try again.'), 6000); }
   NET.drop = false; render();
 }
 // Was der Titelbildschirm gerade anbietet: Hinweis, Hauptknopf [aktion, text, klein] und Nebenknöpfe
 function netSetup() {
-  const d = NET.d, M = NET_MSG(), own = NET.owner !== false, wait = t => ({ main: ['', t, ''], more: [] });
-  if (NET.state === 'aus' || NET.state === 'laden') return { ...wait(tl('Einen Moment …', 'One moment …')), note: M.laden };
+  const d = NET.d, M = NET_MSG(), wait = t => ({ main: ['', t, ''], more: [] });
+    if (NET.state === 'aus' || NET.state === 'laden') return { ...wait(tl('Einen Moment …', 'One moment …')), note: M.laden };
   if (NET.state !== 'bereit') return { ...wait(tl('Keine Verbindung', 'No connection')), note: M[NET.state] };
   if (NET.roomDead) return { ...wait(tl('Keine Verbindung', 'No connection')), note: M.live };
   const host = d ? esc(d.names[0]) : '', guest = d ? esc(d.names[1]) : '';
   if (NET.role === 'h') return { ...wait(tl('Warte auf Gegner …', 'Waiting for opponent …')), more: [['netCancel', tl('Abbrechen', 'Cancel')]], note: tl('Die Partie ist offen. Dein Gegner öffnet jetzt das Spiel auf seinem Gerät, wählt „Zwei Geräte“ und tippt auf „Partie beitreten“. Dann geht es auf beiden los.', 'The game is open. Your opponent now opens the game on their device, chooses “Two devices” and taps “Join game”. Then it starts on both.') };
   if (NET.role === 'g') return { ...wait(tl(`Warte auf ${host} …`, `Waiting for ${host} …`)), more: [['netCancel', tl('Abbrechen', 'Cancel')]], note: tl(`Es geht los, sobald ${host} das Spiel offen hat.`, `It starts as soon as ${host} has the game open.`) };
+  const mine = NET.list.find(x => x.status === 'laeuft' && netSeats(x).length), open = NET.list.filter(x => x.status === 'offen' && x.ht !== NET.token), o0 = open.find(netHostHere) || open[0];
+  const act = (a, id) => a + '" data-id="' + id, start = NET.can ? [['netOpen', tl('Partie eröffnen', 'Open a game')]] : [];
+  if (mine) { const s = netSeats(mine)[0], i = s === 'h' ? 0 : 1; return { main: [act(s === 'h' ? 'netResume' : 'netJoin', mine.id), tl(`Weiterspielen als ${esc(mine.names[i])}`, `Continue as ${esc(mine.names[i])}`), `${tl('gegen', 'against')} ${esc(mine.names[1 - i])} · ${tl('Zug', 'turn')} ${mine.turn || 1}`], more: start, note: tl('Deine Partie läuft noch. Alle Partien findest du in der Lobby.', 'Your game is still running. You find all games in the lobby.') }; }
+  if (o0) return { main: [act('netJoin', o0.id), tl('Partie beitreten', 'Join game'), `${tl('gegen', 'against')} ${esc(o0.names[0])} · ${o0.winVP} ${tl('Siegpunkte', 'victory points')}${o0.fair ? ' · ' + tl('ausgeglichene Würfel', 'balanced dice') : ''}`], more: start, note: open.length > 1 ? tl(`${open.length} Partien warten auf einen Gegner. In der Lobby kannst du eine aussuchen.`, `${open.length} games are waiting for an opponent. Pick one in the lobby.`) : tl(`${esc(o0.names[0])} hat eine Partie eröffnet. Siegpunkte und Erweiterungen sind dort schon festgelegt.`, `${esc(o0.names[0])} has opened a game. Victory points and expansions are already set there.`) };
+  if (!NET.can) return { ...wait(tl('Noch keine Partie offen', 'No open game yet')), note: tl('Eröffnen können alle, die „Kann bearbeiten“ haben. Sobald eine Partie offen ist, kannst du hier beitreten.', 'Everyone with “Can edit” can open a game. As soon as one is open, you can join here.') };
   const fresh = ['netOpen', tl('Partie eröffnen', 'Open a game'), ''];
-  if (d && d.status === 'laeuft') {
-    const sub = `${host} ${tl('gegen', 'vs')} ${guest} · ${tl('Zug', 'turn')} ${+d.turn || 1}`, asG = ['netJoin', tl(`Weiterspielen als ${guest}`, `Continue as ${guest}`), sub], asH = ['netResume', tl(`Weiterspielen als ${host}`, `Continue as ${host}`), sub];
-    if (!own) return { main: asG, more: [], note: tl(`Deine Partie gegen ${host} läuft noch.`, `Your game against ${host} is still running.`) };
-    const mineG = d.guest === NET.token && d.ht !== NET.token;
-    return { main: mineG ? asG : asH, more: [mineG ? asH : asG, ['netNew', tl('Neue Partie eröffnen', 'Open a new game')]], note: tl('Es läuft noch eine Partie. Sie ist gesichert, bis du eine neue eröffnest.', 'A game is still running. It is kept until you open a new one.') };
-  }
-  if (d && d.status === 'offen' && !(own && d.ht === NET.token && !netHostHere(d))) return { main: ['netJoin', tl('Partie beitreten', 'Join game'), tl(`gegen ${host}`, `against ${host}`) + ` · ${+d.winVP} ${tl('Siegpunkte', 'victory points')}${d.fair === true ? ' · ' + tl('ausgeglichene Würfel', 'balanced dice') : ''}`], more: own ? [['netOpen', tl('Neue Partie eröffnen', 'Open a new game')]] : [], note: tl(`${host} hat eine Partie eröffnet. Siegpunkte und Erweiterungen sind dort schon festgelegt.`, `${host} has opened a game. Victory points and expansions are already set.`) };
-  if (!own) return { ...wait(tl('Noch keine Partie offen', 'No open game yet')), note: tl('Sobald der Besitzer des Spiels eine Partie eröffnet, kannst du hier beitreten.', 'As soon as the owner of the game opens one, you can join here.') };
   return { main: fresh, more: [], note: tl('Du eröffnest die Partie mit den Siegpunkten und Erweiterungen von hier. Dein Gegner tritt auf seinem Gerät bei. Beide lassen das Spiel während der Partie offen.', 'You open the game with the victory points and expansions chosen here. Your opponent joins on their device. Both keep the game open while playing.') };
 }
 

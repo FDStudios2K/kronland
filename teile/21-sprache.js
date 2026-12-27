@@ -523,8 +523,8 @@ const pieceName = k => pieceF(k, 0, 'name'), pieceText = k => pieceF(k, 1, 'text
   for (const [k, f] of Object.entries(FACES)) { DEFAULTS.faces[k] = { de: { name: f.name, text: f.text }, en: { name: EN.faces[k][0], text: EN.faces[k][1] } }; bi(f, 'name', f.name, EN.faces[k][0], 'faces', k, 'name'); bi(f, 'text', f.text, EN.faces[k][1], 'faces', k, 'text'); }
 })();
 const IMG_SLOTS = ['image', ...Array.from({ length: 11 }, (_, i) => 'image' + (i + 2))]; // bis zu 12 Bilder je Straße, Siedlung, Stadt
-function ovImage(grp, k) { const o = OV[grp] && OV[grp][k]; return o && o.image ? '/_blob/' + o.image : null; }
-function ovImages(grp, k) { const o = OV[grp] && OV[grp][k]; return o ? IMG_SLOTS.map(s => o[s]).filter(Boolean).map(i => '/_blob/' + i) : []; }
+function ovImage(grp, k) { const o = OV[grp] && OV[grp][k]; return o && o.image ? kBild(o.image) : null; }
+function ovImages(grp, k) { const o = OV[grp] && OV[grp][k]; return o ? IMG_SLOTS.map(s => o[s]).filter(Boolean).map(i => kBild(i)) : []; }
 // Kartenrücken der Stapel: at = Stelle im Spielfeld, cls = gezeichnete Rückseite, solange kein Bild gewählt ist
 const BACKS = {
   ausbau: { de: 'Ausbaustapel', en: 'Expansion stacks', cls: '', at: '.pstack:not(.empty):not(.blue):not(.green):not(.openst),html .cback,html .flycard' },
@@ -559,7 +559,7 @@ const iconKeys = g => Object.keys(ICONS).filter(k => ICONS[k].g === g);
 function applyIcon(k, o) {
   const im = document.querySelector(`#i-${k} image`); if (!im) return;
   if (!im.dataset.std) im.dataset.std = im.getAttribute('href');
-  const x = o && o.image && (o.gallery || []).find(g => g.id === o.image), url = o && o.image && !(x && x.std) ? '/_blob/' + o.image : im.dataset.std;
+  const x = o && o.image && (o.gallery || []).find(g => g.id === o.image), url = o && o.image && !(x && x.std) ? kBild(o.image) : im.dataset.std;
   if ((im.dataset.want || im.dataset.std) === url) return;
   im.dataset.want = url;
   const set = () => { if (im.dataset.want === url) im.setAttribute('href', url); };
