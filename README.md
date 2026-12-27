@@ -15,7 +15,7 @@ Nur im Claude-Konto gehen „Zwei Geräte“ und Änderungen in der Werkstatt.
 - `index.html`: fertiges Spiel, wird von `spielbar.py` erzeugt und nicht von Hand geändert
 - `teile/`: der Code. `00` bis `12` Seite und Aussehen, `20` bis `36` Regeln und Computergegner, `40` bis `62` Oberfläche
 - `bilder/` und `karten.json`: die in der Werkstatt gewählten Bilder und geänderten Kartentexte
-- `pruefen/`: Prüflauf
+- `pruefen/`: Prüflauf (Regeln, Partien, Oberfläche, zwei Geräte, Werkstatt und Gäste)
 - `bauen.py`: setzt aus `teile/` die Seite für das Claude-Konto zusammen (`python3 bauen.py neu.html`)
 - `spielbar.py`: baut `index.html` für GitHub Pages samt Web-App-Angaben und schreibt `sw.js` neu
 - `manifest.webmanifest`, `icon-*.png`, `sw.js`, `sw.py`: Web-App für den Home-Bildschirm
