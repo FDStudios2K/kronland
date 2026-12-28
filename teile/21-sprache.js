@@ -26,7 +26,7 @@ const EN = {
     r_muenster: ['Church', 'Protects all knights and trade fleets of this city from the Civil War.'],
     r_buecher: ['Library', 'You may hold 1 more card in your hand.'],
     r_rat: ['Town Hall', 'Searching a stack for a card costs you 1 resource less.'],
-    r_standbild: ['Colossus of Catan', 'Glory and honour to the builder.'],
+    r_standbild: ['Colossus of Kronland', 'Glory and honour to the builder.'],
     r_hof: ['Trading Office', 'Nowhere do the coffers ring sweeter.'],
     r_werft: ['Harbor', 'Each of your trade fleets counts 1 more trade point.'],
     r_markt: ['Market', 'Fresh from the countryside to the table.'],

@@ -50,7 +50,7 @@ const CARDS = {
   r_muenster:{ name: 'Kirche', kind: 'building', color: 'red', cost: 'EEGGL', vp: 1, church: true, n: 2, text: 'Schützt alle Ritter und Handelsflotten dieser Stadt vor dem Bürgerkrieg.' },
   r_buecher: { name: 'Bibliothek', kind: 'building', color: 'red', cost: 'HHEEL', vp: 1, hand: 1, n: 2, text: 'Du darfst 1 Karte mehr auf der Hand halten.' },
   r_rat:     { name: 'Rathaus', kind: 'building', color: 'red', cost: 'WWEEL', vp: 1, townhall: true, n: 2, text: 'Gezieltes Aussuchen einer Karte aus einem Stapel kostet dich 1 Rohstoff weniger.' },
-  r_standbild:{ name: 'Koloss von Catan', kind: 'building', color: 'red', cost: 'EEELLLGGG', vp: 2, n: 1, text: 'Ruhm und Ehre dem Bauherrn.' },
+  r_standbild:{ name: 'Koloss von Kronland', kind: 'building', color: 'red', cost: 'EEELLLGGG', vp: 2, n: 1, text: 'Ruhm und Ehre dem Bauherrn.' },
   r_hof:     { name: 'Handelskontor', kind: 'building', color: 'red', cost: 'WGL', hp: 3, n: 1, xn: { hw: 1 }, text: 'Nirgends klingeln Kassen süßer.' },
   r_werft:   { name: 'Hafen', kind: 'building', color: 'red', cost: 'WEL', vp: 1, harbor: true, n: 1, xn: { bh: 1 }, text: 'Jede deiner Handelsflotten zählt 1 Handelspunkt mehr.' },
   r_markt:   { name: 'Markt', kind: 'building', color: 'red', cost: 'WG', hp: 2, n: 1, text: 'Frisch aus dem Umland auf den Tisch.' },
